@@ -64,7 +64,9 @@ def render_clip(layers: dict, duration: float, out: Path, index: int = 0) -> Non
         f"[base][ov]overlay=0:0:format=yuv420,format=yuv420p[v]"
     )
     _run(["ffmpeg", "-y", "-v", "error",
-          "-i", layers["bg"], "-i", layers["text"], "-i", layers["overlay"],
+          "-framerate", str(FPS), "-i", layers["bg"],
+          "-framerate", str(FPS), "-i", layers["text"],
+          "-framerate", str(FPS), "-i", layers["overlay"],
           "-filter_complex", fc, "-map", "[v]", "-an", "-r", str(FPS),
           "-c:v", "libx264", "-preset", os.environ.get("MUZAKIR_PRESET", "veryfast"),
           "-crf", os.environ.get("MUZAKIR_CRF", "23"),
