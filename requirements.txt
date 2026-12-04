@@ -3,3 +3,5 @@ uvicorn==0.34.0
 python-multipart==0.0.20
 pymupdf==1.25.1
 edge-tts==7.4.2
+pillow>=10.0
+fonttools>=4.50
