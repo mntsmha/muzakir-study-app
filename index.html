@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مُذاكِر — مذاكرتك بقت أسهل</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">م</div>
+    <div class="brand-txt">
+      <h1>مُذاكِر</h1>
+      <p>ملخص • شرح • كويز • خريطة • صوت</p>
+    </div>
+  </div>
+  <button id="newLesson" class="ghost hidden">درس جديد</button>
+</header>
+
+<main>
+
+  <section id="view-home" class="view">
+    <div class="card upload">
+      <div class="up-ico">📚</div>
+      <h2>ارفع درسك وأنا ألخّصه لك</h2>
+      <p class="muted">صورة من الكتاب، ملف PDF، أو نص ملزوق</p>
+      <div class="up-actions">
+        <button id="btnCamera" class="btn primary">📷 صوّر الدرس</button>
+        <button id="btnFile" class="btn secondary">📄 اختار ملف</button>
+      </div>
+      <input id="inpCamera" type="file" accept="image/*" capture="environment" hidden>
+      <input id="inpFile" type="file" accept="image/*,application/pdf" hidden>
+    </div>
+
+    <div class="or"><span>أو</span></div>
+
+    <div class="card paste">
+      <textarea id="pasteText" rows="5" placeholder="الصق نص الدرس هنا..."></textarea>
+      <button id="btnPaste" class="btn primary wide">حلّل النص</button>
+    </div>
+
+    <div class="chips">
+      <span>ملخص سريع</span><span>شرح مبسّط</span><span>كويز</span>
+      <span>خريطة ذهنية</span><span>ملخص صوتي</span><span>اسأل في الدرس</span>
+    </div>
+  </section>
+
+  <section id="view-busy" class="view hidden">
+    <div class="card busy">
+      <div class="spinner"><i></i><i></i><i></i></div>
+      <h2 id="busyTitle">بشتغل على الدرس…</h2>
+      <p class="muted" id="busySub">استنى شوية، مش هطول</p>
+      <ul id="busySteps" class="steps"></ul>
+    </div>
+  </section>
+
+  <section id="view-result" class="view hidden">
+    <div class="lesson-head">
+      <h2 id="lessonTitle"></h2>
+      <p class="muted" id="lessonMeta"></p>
+    </div>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="summary">الملخص</button>
+      <button class="tab" data-tab="explain">الشرح</button>
+      <button class="tab" data-tab="quiz">كويز</button>
+      <button class="tab" data-tab="map">الخريطة</button>
+      <button class="tab" data-tab="audio">الصوت</button>
+      <button class="tab" data-tab="ask">اسأل</button>
+    </nav>
+
+    <div id="panels">
+      <section class="panel active" data-panel="summary"></section>
+      <section class="panel" data-panel="explain"></section>
+      <section class="panel" data-panel="quiz"></section>
+      <section class="panel" data-panel="map"></section>
+      <section class="panel" data-panel="audio"></section>
+      <section class="panel" data-panel="ask"></section>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">مُذاكِر — مساعد مذاكرة مجاني، اتعمل مخصوص لك</footer>
+<div id="toast" class="toast"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
