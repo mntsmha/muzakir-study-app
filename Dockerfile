@@ -22,7 +22,7 @@ RUN mkdir -p assets/fonts && curl -sSL -o /tmp/cv.ttf "https://raw.githubusercon
     && rm /tmp/cv.ttf
 
 COPY . .
-RUN mkdir -p static && mv index.html style.css app.js static/ \
+RUN mkdir -p static && (mv static/static/video.js static/video.js 2>/dev/null; rm -rf static/static; true) && mv index.html style.css app.js static/ \
     && chmod -R g+rwX /app && mkdir -p /tmp/muzakir-audio /tmp/muzakir-video && chmod -R 777 /tmp/muzakir-audio /tmp/muzakir-video
 
 EXPOSE 8080
