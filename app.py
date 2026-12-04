@@ -18,6 +18,8 @@ import tts
 
 BASE = Path(__file__).parent
 app = FastAPI(title="Muzakir")
+import video  # explainer-video module (phase 2b)
+app.include_router(video.router, prefix="/api/video")
 
 LESSONS: dict[str, dict] = {}
 MAX_LESSONS = 40
@@ -32,8 +34,25 @@ class AskIn(BaseModel):
     question: str
 
 
+def _video_shape(data: dict) -> dict:
+    """Adapt our analysis shape to what the video module expects."""
+    out = dict(data)
+    quiz = []
+    for q in data.get("quiz") or []:
+        opts = q.get("options") or []
+        i = q.get("correct_index")
+        ans = opts[i] if isinstance(i, int) and 0 <= i < len(opts) else ""
+        quiz.append({"question": q.get("question", ""), "options": opts, "answer": ans})
+    out["quiz"] = quiz
+    return out
+
+
 def _remember(lesson_id: str, text: str, data: dict) -> None:
     LESSONS[lesson_id] = {"text": text, "data": data}
+    try:
+        video.register_lesson(lesson_id, _video_shape(data))
+    except Exception:  # noqa: BLE001
+        pass
     while len(LESSONS) > MAX_LESSONS:
         LESSONS.pop(next(iter(LESSONS)))
 
