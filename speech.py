@@ -53,6 +53,7 @@ def synthesize(text: str, out_wav: Path, voice: str | None = None,
     voices = [voice] if voice else list(FALLBACK_VOICES)
     mp3 = out_wav.with_suffix(".mp3")
     last_err = ""
+    best = 0.0
     for attempt in range(attempts):
         for v in voices:
             try:
@@ -61,8 +62,12 @@ def synthesize(text: str, out_wav: Path, voice: str | None = None,
                     _to_wav(mp3, out_wav)
                     mp3.unlink(missing_ok=True)
                     dur = ffprobe_duration(out_wav)
-                    if dur > 0.4:
+                    need = len(text) / 18.0   # Arabic speech is roughly 8-12 chars/s
+                    if dur >= max(0.4, need):
                         return dur, warnings
+                    last_err = f"truncated audio {dur:.1f}s for {len(text)} chars"
+                    best = max(best, dur)
+                    continue
                 last_err = "empty audio"
             except Exception as exc:  # network hiccup, throttling, voice retired
                 last_err = f"{type(exc).__name__}: {exc}"
