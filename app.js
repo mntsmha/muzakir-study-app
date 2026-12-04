@@ -152,15 +152,20 @@ function render(d) {
   const n = (d.summary || []).length, q = (d.quiz || []).length;
   $('#lessonMeta').textContent = `${n} نقطة ملخص • ${q} سؤال • خريطة ذهنية • ملخص صوتي`;
 
-  // summary
-  const sum = (d.summary || []).map((p, i) => `<li><span class="n">${i + 1}</span><span>${esc(p)}</span></li>`).join('');
-  const terms = (d.key_terms || []).map(t => `<div class="term"><b>${esc(t.term)}</b><span>${esc(t.meaning)}</span></div>`).join('');
+  // summary (first 4 visible, rest on demand)
+  const sumArr = d.summary || [];
+  const li = (p, i) => `<li${i >= 4 ? ' class="more hidden"' : ''}><span class="n">${i + 1}</span><span>${esc(p)}</span></li>`;
+  const moreBtn = sumArr.length > 4 ? `<button class="linkbtn" id="moreSum">عرض باقي النقاط (${sumArr.length - 4})</button>` : '';
+  const termArr = d.key_terms || [];
+  const terms = termArr.map(t => `<div class="term"><b>${esc(t.term)}</b><span>${esc(t.meaning)}</span></div>`).join('');
   $('[data-panel="summary"]').innerHTML =
-    (sum ? `<ul class="sum-list">${sum}</ul>` : '<p class="muted">مفيش ملخص.</p>') +
-    (terms ? `<h3 style="margin:18px 2px 8px;font-size:.95rem">مصطلحات مهمة</h3><div class="terms">${terms}</div>` : '');
+    (sumArr.length ? `<ul class="sum-list">${sumArr.map(li).join('')}</ul>${moreBtn}` : '<p class="muted">مفيش ملخص.</p>') +
+    (terms ? `<details class="fold"><summary>مصطلحات مهمة (${termArr.length})</summary><div class="terms">${terms}</div></details>` : '');
+  const mb = $('#moreSum');
+  if (mb) mb.addEventListener('click', () => { $$('.sum-list .more').forEach(e => e.classList.remove('hidden')); mb.remove(); });
 
-  // explanation
-  const exp = (d.explanation || []).map(e => `<div class="exp"><h3>${esc(e.heading)}</h3><p>${esc(e.body)}</p></div>`).join('');
+  // explanation (accordion, first open)
+  const exp = (d.explanation || []).map((e, i) => `<details class="fold exp"${i === 0 ? ' open' : ''}><summary>${esc(e.heading)}</summary><p>${esc(e.body)}</p></details>`).join('');
   $('[data-panel="explain"]').innerHTML = exp || '<p class="muted">مفيش شرح.</p>';
 
   renderQuiz(d.quiz || []);
@@ -172,22 +177,33 @@ function render(d) {
 function renderQuiz(quiz) {
   const panel = $('[data-panel="quiz"]');
   if (!quiz.length) { panel.innerHTML = '<p class="muted">مفيش أسئلة.</p>'; return; }
-  panel.innerHTML = `<div class="score" id="score">لسه ما جاوبتش • ${quiz.length} سؤال</div>` +
+  panel.innerHTML = `<div class="score" id="score"></div>` +
     quiz.map((q, qi) => `
-      <div class="q" data-q="${qi}">
+      <div class="q${qi === 0 ? '' : ' hidden'}" data-q="${qi}">
         <h3>${qi + 1}. ${esc(q.question)}</h3>
         ${q.options.map((o, oi) => `<button class="opt" data-q="${qi}" data-o="${oi}">${esc(o)}</button>`).join('')}
         <div class="why" id="why-${qi}">${esc(q.explanation || '')}</div>
-      </div>`).join('');
+      </div>`).join('') +
+    `<div class="qnav"><button class="btn ghost" id="qPrev">السابق</button><button class="btn primary" id="qNext">التالي</button></div>`;
 
   const answered = new Array(quiz.length).fill(null);
+  let cur = 0;
+  const show = (i) => {
+    cur = Math.max(0, Math.min(quiz.length - 1, i));
+    $$('.q', panel).forEach(c => c.classList.toggle('hidden', +c.dataset.q !== cur));
+    $('#qPrev').style.visibility = cur === 0 ? 'hidden' : 'visible';
+    $('#qNext').style.visibility = cur === quiz.length - 1 ? 'hidden' : 'visible';
+    updateScore();
+  };
   const updateScore = () => {
     const done = answered.filter(a => a !== null).length;
     const right = answered.filter((a, i) => a === quiz[i].correct_index).length;
     $('#score').textContent = done === quiz.length
       ? `خلصت! ${right} من ${quiz.length} صح ${right === quiz.length ? '🎉' : '💪'}`
-      : `${done}/${quiz.length} • ${right} صح`;
+      : `سؤال ${cur + 1} من ${quiz.length} • ${right} صح`;
   };
+  $('#qPrev').addEventListener('click', () => show(cur - 1));
+  $('#qNext').addEventListener('click', () => show(cur + 1));
 
   panel.addEventListener('click', (ev) => {
     const b = ev.target.closest('.opt');
@@ -205,6 +221,7 @@ function renderQuiz(quiz) {
     if (why.textContent.trim()) why.classList.add('show');
     updateScore();
   });
+  show(0);
 }
 
 /* mind map (vertical tree, mobile friendly) */
@@ -216,10 +233,10 @@ function renderMap(root) {
     (n.children && n.children.length) ? `<ul>${n.children.map(k => leaf(k, c)).join('')}</ul>` : ''}</li>`;
   const branches = root.children.map((b, i) => {
     const c = colors[i % colors.length];
-    return `<div class="mm-branch" style="--c:${c}">
-      <div class="mm-head"><span class="mm-num">${i + 1}</span>${esc(b.title)}</div>
+    return `<details class="mm-branch" style="--c:${c}"${i === 0 ? ' open' : ''}>
+      <summary class="mm-head"><span class="mm-num">${i + 1}</span>${esc(b.title)}</summary>
       ${(b.children && b.children.length) ? `<ul class="mm-list">${b.children.map(k => leaf(k, c)).join('')}</ul>` : ''}
-    </div>`;
+    </details>`;
   }).join('');
   panel.innerHTML = `<div class="mm"><div class="mm-root">${esc(root.title)}</div><div class="mm-trunk"></div>${branches}</div>`;
 }
