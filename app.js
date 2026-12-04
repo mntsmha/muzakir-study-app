@@ -141,7 +141,8 @@ async function analyze(text) {
   render(data);
   stopBusy();
   showView('result');
-  $('#newLesson').classList.remove('hidden');
+  setActiveTab('summary');
+  saveRecent(data);
 }
 
 /* ---------- render ---------- */
@@ -171,6 +172,7 @@ function render(d) {
   renderQuiz(d.quiz || []);
   renderMap(d.mindmap || { title: d.title, children: [] });
   renderAudio(d);
+  renderVideo(d);
   renderAsk();
 }
 
@@ -241,6 +243,22 @@ function renderMap(root) {
   panel.innerHTML = `<div class="mm"><div class="mm-root">${esc(root.title)}</div><div class="mm-trunk"></div>${branches}</div>`;
 }
 
+/* video (module 2b) */
+let videoJsLoaded = null;
+function renderVideo(d) {
+  const slot = $('#video-slot');
+  slot.innerHTML = '';
+  if (!videoJsLoaded) {
+    videoJsLoaded = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '/api/video/assets/video.js'; s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    });
+  }
+  videoJsLoaded.then(() => { window.MuzakirVideo.mount(slot, { lessonId: d.id, apiBase: '/api/video', autoStart: false }); })
+    .catch(() => { slot.innerHTML = '<p class="muted">الفيديو مش متاح دلوقتي.</p>'; });
+}
+
 /* audio */
 function renderAudio(d) {
   const panel = $('[data-panel="audio"]');
@@ -306,18 +324,48 @@ $('#btnPaste').addEventListener('click', async () => {
   showBusy();
   try { await analyze(t); } catch (e) { stopBusy(); showView('home'); toast(e.message || 'حصلت مشكلة', 5000); }
 });
-$('#newLesson').addEventListener('click', () => {
-  LESSON = null; $('#pasteText').value = '';
-  $('#newLesson').classList.add('hidden');
-  showView('home');
+$('#newLesson').addEventListener('click', () => { LESSON = null; goHome(); });
+$('#btnFile').addEventListener('click', () => $('#inpFile').click());
+$('#tileFile').addEventListener('click', () => $('#inpFile').click());
+$('#tilePaste').addEventListener('click', () => { $('#pasteBox').classList.toggle('hidden'); $('#pasteText').focus(); });
+function setActiveTab(name) {
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  $$('.panel').forEach(p => p.classList.toggle('active', p.dataset.panel === name));
+}
+function goHome() { $('#pasteText').value = ''; showView('home'); renderRecent(); setNav('home'); }
+function setNav(n) { $$('.nav button').forEach(b => b.classList.toggle('on', b.dataset.nav === n)); }
+function getRecent() { try { return JSON.parse(localStorage.getItem('mz_recent') || '[]'); } catch (_) { return []; } }
+function saveRecent(d) {
+  try {
+    const list = getRecent().filter(x => x.id !== d.id);
+    list.unshift({ id: d.id, title: d.title, data: d });
+    localStorage.setItem('mz_recent', JSON.stringify(list.slice(0, 5)));
+  } catch (_) {}
+}
+function renderRecent() {
+  const list = getRecent();
+  $('#recentH').classList.toggle('hidden', !list.length);
+  $('#recent').innerHTML = list.map((x, i) => `<button class="row" data-i="${i}"><div class="th"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></div><div><b>${esc(x.title || 'درس')}</b><span>${(x.data.quiz || []).length} أسئلة • خريطة • ملخص صوتي</span></div></button>`).join('');
+}
+$('#recent').addEventListener('click', e => {
+  const b = e.target.closest('.row'); if (!b) return;
+  const x = getRecent()[+b.dataset.i]; if (!x) return;
+  LESSON = x.data; render(x.data); showView('result'); setActiveTab('summary');
 });
+$$('.nav button').forEach(b => b.addEventListener('click', () => {
+  const n = b.dataset.nav;
+  if (n === 'home') goHome();
+  else if (n === 'lessons') { goHome(); document.getElementById('recentH').scrollIntoView({ behavior: 'smooth' }); setNav('lessons'); }
+  else toast('القسم ده جاي قريب 🌱');
+}));
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('.tab');
   if (!b) return;
-  $$('.tab').forEach(t => t.classList.toggle('active', t === b));
-  $$('.panel').forEach(p => p.classList.toggle('active', p.dataset.panel === b.dataset.tab));
+  setActiveTab(b.dataset.tab);
 });
+$('.askbar').addEventListener('click', () => setActiveTab('ask'));
 
+renderRecent();
 (async function init() {
   try { Object.assign(HEALTH, await api('/api/health')); } catch (_) {}
   if (!HEALTH.vision) setBusySub('بجهز قراءة الصورة…');
