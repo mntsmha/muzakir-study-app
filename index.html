@@ -4,55 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مُذاكِر — مذاكرتك بقت أسهل</title>
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-
-<header class="topbar">
-  <div class="brand">
-    <div class="logo">م</div>
-    <div class="brand-txt">
-      <h1>مُذاكِر</h1>
-      <p>ملخص • شرح • كويز • خريطة • صوت</p>
-    </div>
-  </div>
-  <button id="newLesson" class="ghost hidden">درس جديد</button>
-</header>
-
+<header class="top"><div class="logo"><i>م</i>مُذاكِر</div><div class="av">م</div></header>
 <main>
-
   <section id="view-home" class="view">
-    <div class="card upload">
-      <div class="up-ico">📚</div>
-      <h2>ارفع درسك وأنا ألخّصه لك</h2>
-      <p class="muted">صورة من الكتاب، ملف PDF، أو نص ملزوق</p>
-      <div class="up-actions">
-        <button id="btnCamera" class="btn primary">📷 صوّر الدرس</button>
-        <button id="btnFile" class="btn secondary">📄 اختار ملف</button>
-      </div>
+    <h1>أهلاً يا مصطفى</h1>
+    <p class="s">ارفع درسك وأنا أطلّعلك كل أدوات المذاكرة</p>
+    <div class="drop">
+      <div class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>
+      <b>ارفع درس جديد</b>
+      <span>صورة، PDF أو نص ملزوق</span>
+      <button id="btnFile" class="btn">ابدأ دلوقتي</button>
       <input id="inpCamera" type="file" accept="image/*" capture="environment" hidden>
       <input id="inpFile" type="file" accept="image/*,application/pdf" hidden>
     </div>
-
-    <div class="or"><span>أو</span></div>
-
-    <div class="card paste">
+    <div class="grid3">
+      <button class="tile" id="btnCamera"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i>صوّر</button>
+      <button class="tile" id="tileFile"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/></svg></i>ملف</button>
+      <button class="tile" id="tilePaste"><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></i>الصق نص</button>
+    </div>
+    <div class="paste hidden" id="pasteBox">
       <textarea id="pasteText" rows="5" placeholder="الصق نص الدرس هنا..."></textarea>
-      <button id="btnPaste" class="btn primary wide">حلّل النص</button>
+      <button id="btnPaste" class="btn">حلّل النص</button>
     </div>
-
-    <div class="chips">
-      <span>ملخص سريع</span><span>شرح مبسّط</span><span>كويز</span>
-      <span>خريطة ذهنية</span><span>ملخص صوتي</span><span>اسأل في الدرس</span>
-    </div>
+    <h2 id="recentH" class="hidden">دروسك الأخيرة</h2>
+    <div id="recent"></div>
   </section>
 
   <section id="view-busy" class="view hidden">
-    <div class="card busy">
+    <div class="busy">
       <div class="spinner"><i></i><i></i><i></i></div>
       <h2 id="busyTitle">بشتغل على الدرس…</h2>
       <p class="muted" id="busySub">استنى شوية، مش هطول</p>
@@ -61,35 +47,28 @@
   </section>
 
   <section id="view-result" class="view hidden">
-    <div class="lesson-head">
-      <h2 id="lessonTitle"></h2>
-      <p class="muted" id="lessonMeta"></p>
-    </div>
-
-    <nav class="tabs" id="tabs">
-      <button class="tab active" data-tab="summary">الملخص</button>
-      <button class="tab" data-tab="explain">الشرح</button>
-      <button class="tab" data-tab="quiz">كويز</button>
-      <button class="tab" data-tab="map">الخريطة</button>
-      <button class="tab" data-tab="audio">الصوت</button>
-      <button class="tab" data-tab="ask">اسأل</button>
-    </nav>
-
+    <div class="back"><button id="newLesson" class="bk" aria-label="رجوع"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><span>دروسي</span></div>
+    <div class="lesson-head"><h2 id="lessonTitle"></h2><p class="muted" id="lessonMeta"></p></div>
+    <nav class="tabs" id="tabs"><button class="tab active" data-tab="summary" style="--c:#4f46e5"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>الملخص</button><button class="tab" data-tab="explain" style="--c:#059669"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10z"/></svg></span>الشرح</button><button class="tab" data-tab="quiz" style="--c:#e11d48"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg></span>كويز</button><button class="tab" data-tab="map" style="--c:#7c3aed"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 7l3.5 3.5M17 7l-3.5 3.5M7 17l3.5-3.5M17 17l-3.5-3.5"/></svg></span>الخريطة</button><button class="tab" data-tab="audio" style="--c:#0891b2"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></span>صوت</button><button class="tab" data-tab="video" style="--c:#d97706"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M7 6l-2 4M12 6l-2 4M17 6l-2 4"/></svg></span>فيديو</button></nav>
+    <button class="askbar tab" data-tab="ask" form="" style="--c:#4f46e5"><span class="ti"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span>اسأل في الدرس</button>
     <div id="panels">
       <section class="panel active" data-panel="summary"></section>
       <section class="panel" data-panel="explain"></section>
+      <section class="panel" data-panel="video"><div id="video-slot"></div></section>
       <section class="panel" data-panel="quiz"></section>
       <section class="panel" data-panel="map"></section>
       <section class="panel" data-panel="audio"></section>
       <section class="panel" data-panel="ask"></section>
     </div>
   </section>
-
 </main>
-
-<footer class="foot">مُذاكِر — مساعد مذاكرة مجاني، اتعمل مخصوص لك</footer>
+<nav class="nav">
+  <button class="on" data-nav="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/></svg>الرئيسية</button>
+  <button data-nav="lessons"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h5v16H5zM12 4h5v16h-5z"/><path d="M19 6l2 .5-3 13.5"/></svg>دروسي</button>
+  <button data-nav="tools"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3l9-9a4 4 0 0 0-2-2z"/></svg>الأدوات</button>
+  <button data-nav="me"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>حسابي</button>
+</nav>
 <div id="toast" class="toast"></div>
-
 <script src="/static/app.js"></script>
 </body>
 </html>
