@@ -283,16 +283,43 @@ function renderAudio(d) {
     <div class="audio-card">
       <h3>🎧 اسمع الدرس</h3>
       <p class="muted">ملخص صوتي بالعربي، تقدر تسمعه في أي وقت.</p>
-      <audio id="audioEl" controls preload="none" src="/api/audio/${d.id}"></audio>
-      <div style="margin-top:12px"><a class="btn secondary" style="display:inline-block;text-decoration:none" href="/api/audio/${d.id}" download>حمّل الملف الصوتي</a></div>
+      <button class="btn" id="audioLoad">شغّل الملخص الصوتي</button>
+      <p class="muted" id="audioStatus" style="margin:8px 0 0;font-size:.8rem"></p>
+      <audio id="audioEl" controls preload="none" class="hidden" style="width:100%;margin-top:10px"></audio>
+      <div style="margin-top:12px" class="hidden" id="audioDlWrap"><a class="btn secondary" id="audioDl" style="display:inline-block;text-decoration:none" download>حمّل الملف الصوتي</a></div>
       <div class="script" id="scriptBox"></div>
     </div>`;
+  let blobUrl = null;
+  const btn = $('#audioLoad');
+  btn.addEventListener('click', async () => {
+    const st = $('#audioStatus');
+    if (blobUrl) { $('#audioEl').play().catch(() => {}); return; }
+    btn.disabled = true;
+    st.textContent = 'بنجهز الصوت… أول مرة بياخد نص دقيقة';
+    try {
+      const r = await fetch('/api/audio/' + d.id);
+      if (!r.ok) throw new Error('الصوت مش متاح دلوقتي، جرّب تاني');
+      const blob = await r.blob();
+      blobUrl = URL.createObjectURL(blob);
+      const el = $('#audioEl');
+      el.src = blobUrl;
+      el.classList.remove('hidden');
+      const dl = $('#audioDl');
+      dl.href = blobUrl;
+      dl.download = 'muzakir-' + d.id + '.mp3';
+      $('#audioDlWrap').classList.remove('hidden');
+      st.textContent = '';
+      el.play().catch(() => {});
+      btn.textContent = 'شغّل تاني';
+    } catch (e) {
+      st.textContent = e.message || 'حصلت مشكلة';
+    } finally { btn.disabled = false; }
+  });
   fetch(`/api/audio/${d.id}/script`).then(r => r.json()).then(j => {
     if (j.script) $('#scriptBox').textContent = j.script;
   }).catch(() => {});
 }
 
-/* ask */
 function renderAsk() {
   const panel = $('[data-panel="ask"]');
   panel.innerHTML = `
