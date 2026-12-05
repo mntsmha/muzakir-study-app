@@ -10,6 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     MUZAKIR_MAX_SECTIONS=5
 
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libraqm0 curl ca-certificates \
+    tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
