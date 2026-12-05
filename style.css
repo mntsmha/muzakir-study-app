@@ -141,3 +141,16 @@ audio{width:100%;margin-top:14px}
 .acc-about{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}
 .acc-about p{margin:0 0 8px;font-size:.85rem;line-height:1.7}
 .btn.danger{color:var(--bad);border-color:#f6d5dc}
+
+/* video module: bring it into the app's indigo palette */
+.mz-wrap .mz-card{background:#fff;border-color:var(--line);border-radius:18px}
+.mz-wrap .mz-card h3{color:var(--pri);font-weight:800}
+.mz-wrap .mz-note,.mz-wrap .mz-status{color:var(--mut)}
+.mz-wrap .mz-tabs{background:#eeeefb}
+.mz-wrap .mz-tab[aria-selected="true"]{background:var(--pri);box-shadow:0 2px 10px rgba(79,70,229,.25)}
+.mz-wrap .mz-btn--primary{background:var(--pri)}
+.mz-wrap .mz-btn--ghost{background:#f0effe;color:var(--pri)}
+.mz-wrap .mz-progress{background:#e9e7fb}
+.mz-wrap .mz-progress>i{background:linear-gradient(90deg,#4f46e5,#818cf8)}
+.mz-wrap .mz-spin{border-color:#dcd8fb;border-top-color:var(--pri)}
+body .mz-wrap{color:var(--ink)}
