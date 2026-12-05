@@ -15,6 +15,7 @@ from pydantic import BaseModel
 import extract
 import llm
 import tts
+import fastllm  # noqa: F401  speed layer: patches llm/ocr at import
 
 BASE = Path(__file__).parent
 app = FastAPI(title="Muzakir")
