@@ -5,3 +5,4 @@ pymupdf==1.25.1
 edge-tts==7.4.2
 pillow>=10.0
 fonttools>=4.50
+python-pptx==1.0.2
