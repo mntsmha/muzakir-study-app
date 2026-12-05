@@ -6,7 +6,7 @@ const HEALTH = { vision: false, provider: '?', voice: '' };
 let LESSON = null;
 let CURRENT_FILE = null;
 
-const views = { home: $('#view-home'), busy: $('#view-busy'), result: $('#view-result') };
+const views = { home: $('#view-home'), busy: $('#view-busy'), result: $('#view-result'), tools: $('#view-tools'), account: $('#view-account') };
 function showView(name) {
   Object.entries(views).forEach(([k, el]) => el.classList.toggle('hidden', k !== name));
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
@@ -355,25 +355,103 @@ function getRecent() { try { return JSON.parse(localStorage.getItem('mz_recent')
 function saveRecent(d) {
   try {
     const list = getRecent().filter(x => x.id !== d.id);
-    list.unshift({ id: d.id, title: d.title, data: d });
-    localStorage.setItem('mz_recent', JSON.stringify(list.slice(0, 5)));
+    list.unshift({ id: d.id, title: d.title, data: d, at: Date.now() });
+    localStorage.setItem('mz_recent', JSON.stringify(list.slice(0, 20)));
   } catch (_) {}
 }
 function renderRecent() {
   const list = getRecent();
   $('#recentH').classList.toggle('hidden', !list.length);
-  $('#recent').innerHTML = list.map((x, i) => `<button class="row" data-i="${i}"><div class="th"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></div><div><b>${esc(x.title || 'درس')}</b><span>${(x.data.quiz || []).length} أسئلة • خريطة • ملخص صوتي</span></div></button>`).join('');
+  $('#recent').innerHTML = list.slice(0, 5).map((x, i) => `<button class="row" data-i="${i}"><div class="th"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></div><div><b>${esc(x.title || 'درس')}</b><span>${(x.data.quiz || []).length} أسئلة • خريطة • ملخص صوتي</span></div></button>`).join('');
 }
 $('#recent').addEventListener('click', e => {
   const b = e.target.closest('.row'); if (!b) return;
   const x = getRecent()[+b.dataset.i]; if (!x) return;
   LESSON = x.data; render(x.data); showView('result'); setActiveTab('summary');
 });
+/* ---------- tools ---------- */
+const TOOLS = [
+  { k: 'summary', n: 'الملخص', d: 'أهم النقاط في نظرة واحدة', c: '#4f46e5', ready: true },
+  { k: 'explain', n: 'الشرح المبسط', d: 'الدرس بكلام سهل', c: '#059669', ready: true },
+  { k: 'quiz', n: 'كويز', d: 'أسئلة تتأكد بيها إنك فهمت', c: '#e11d48', ready: true },
+  { k: 'map', n: 'الخريطة الذهنية', d: 'الدرس كفروع مترابطة', c: '#7c3aed', ready: true },
+  { k: 'audio', n: 'الملخص الصوتي', d: 'اسمع الدرس وإنت ماشي', c: '#0891b2', ready: true },
+  { k: 'video', n: 'فيديو الشرح', d: 'فيديو قصير بشرح الدرس', c: '#d97706', ready: true },
+  { k: 'slides', n: 'سلايدات', d: 'عرض تقديمي جاهز للتحميل', c: '#0d9488', ready: true },
+  { k: 'ask', n: 'اسأل في الدرس', d: 'أي سؤال وجوابه من الدرس', c: '#4f46e5', ready: true },
+  { k: 'record', n: 'تسجيل المحاضرة', d: 'سجّل ونحوّل الكلام لنص', c: '#64748b', ready: false },
+  { k: 'exams', n: 'امتحانات وألعاب', d: 'أسئلة على أكتر من درس', c: '#64748b', ready: false },
+  { k: 'community', n: 'مجتمع المذاكرة', d: 'شارك ملخصاتك مع أصحابك', c: '#64748b', ready: false }
+];
+const ICON_PATHS = {
+  summary: '<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+  explain: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10z"/>',
+  quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>',
+  map: '<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 7l3.5 3.5M17 7l-3.5 3.5M7 17l3.5-3.5M17 17l-3.5-3.5"/>',
+  audio: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+  video: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M7 6l-2 4M12 6l-2 4M17 6l-2 4"/>',
+  slides: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M8 9h8M8 12h5"/>',
+  ask: '<path d="M4 5h16v11H9l-5 4z"/>',
+  record: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  exams: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  community: '<circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="10" r="2.5"/><path d="M15 20a5 5 0 0 1 6-4"/>'
+};
+function toolIcon(k) {
+  return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICON_PATHS[k] || ICON_PATHS.summary) + '</svg>';
+}
+function renderTools() {
+  const box = $('#toolsList');
+  box.innerHTML = TOOLS.map(t => `
+    <button class="tool" data-k="${t.k}" data-ready="${t.ready ? 1 : 0}" style="--c:${t.c}">
+      <i>${toolIcon(t.k)}</i>
+      <div class="tool-txt"><b>${t.n}</b><span>${t.d}</span></div>
+      ${t.ready ? '' : '<em class="soon">قريباً</em>'}
+    </button>`).join('');
+}
+$('#toolsList').addEventListener('click', e => {
+  const b = e.target.closest('.tool'); if (!b) return;
+  const t = TOOLS.find(x => x.k === b.dataset.k); if (!t) return;
+  if (!t.ready) { toast(t.n + ' لسه بيتبني، هتلاقيه قريب'); return; }
+  if (!LESSON) { toast('ارفع درس الأول عشان تفتح ' + t.n); goHome(); return; }
+  showView('result'); setActiveTab(t.k); setNav('home');
+});
+
+/* ---------- account ---------- */
+function renderAccount() {
+  const list = getRecent();
+  $('#statLessons').textContent = list.length;
+  $('#statTools').textContent = TOOLS.filter(t => t.ready).length;
+  const box = $('#accLessons');
+  if (!list.length) {
+    box.innerHTML = '<div class="acc-empty"><b>لسه مفيش دروس</b><span>ارفع أول درس وهيتحفظ هنا على تليفونك</span><button class="btn" id="accUpload">ارفع درس</button></div>';
+    const u = $('#accUpload'); if (u) u.addEventListener('click', () => goHome());
+    return;
+  }
+  box.innerHTML = list.map((x, i) => {
+    const d = x.at ? new Date(x.at) : null;
+    const when = d ? d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }) : '';
+    const n = (x.data && (x.data.summary || []).length) || 0;
+    return `<button class="acc-row" data-i="${i}"><div><b>${esc(x.title || 'درس')}</b><span>${when}${when ? ' • ' : ''}${n} نقطة</span></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>`;
+  }).join('');
+}
+$('#accLessons').addEventListener('click', e => {
+  const b = e.target.closest('.acc-row'); if (!b) return;
+  const x = getRecent()[+b.dataset.i]; if (!x) return;
+  LESSON = x.data; render(x.data); showView('result'); setActiveTab('summary'); setNav('home');
+});
+$('#clearHistory').addEventListener('click', () => {
+  if (!getRecent().length) { toast('مفيش دروس محفوظة'); return; }
+  if (!confirm('تمسح كل الدروس المحفوظة على التليفون؟')) return;
+  try { localStorage.removeItem('mz_recent'); } catch (_) {}
+  renderAccount(); renderRecent(); toast('اتمسح السجل');
+});
+
 $$('.nav button').forEach(b => b.addEventListener('click', () => {
   const n = b.dataset.nav;
   if (n === 'home') goHome();
   else if (n === 'lessons') { goHome(); document.getElementById('recentH').scrollIntoView({ behavior: 'smooth' }); setNav('lessons'); }
-  else toast('القسم ده جاي قريب 🌱');
+  else if (n === 'tools') { renderTools(); showView('tools'); setNav('tools'); }
+  else if (n === 'me') { renderAccount(); showView('account'); setNav('me'); }
 }));
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('.tab');
