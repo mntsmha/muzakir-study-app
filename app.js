@@ -91,12 +91,14 @@ async function handleFile(file) {
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
   try {
     let text = '';
-    if (isPdf || HEALTH.vision) {
+    {
       const fd = new FormData();
       fd.append('file', file);
       try {
         const j = await api('/api/lesson', { method: 'POST', body: fd });
         text = j.text || '';
+        if (j.source === 'pdf-ocr') setBusySub('قريت الصفحات المصوّرة بالعربي…');
+        else if (j.source === 'image-ocr') setBusySub('قريت الصورة…');
       } catch (e) {
         if (e.status === 422 && e.body && e.body.code === 'need_client_ocr') {
           setStep(0); setBusySub('بقرا الصورة…');
@@ -106,14 +108,6 @@ async function handleFile(file) {
           toast('الـ PDF ده صفحاته صور مش نص. صوّر الصفحة بالكاميرا أو خد سكرين شوت وأنا أقراها.', 6000);
           return;
         } else throw e;
-      }
-    } else {
-      setStep(0);
-      text = await ocrImage(file);
-      if (text.length < 40) {
-        stopBusy(); showView('home');
-        toast('مقدرتش أقرا نص واضح من الصورة. جرّب صورة أوضح وأقرب للصفحة، أو الصق النص.', 6000);
-        return;
       }
     }
     if (!text || text.length < 40) {
