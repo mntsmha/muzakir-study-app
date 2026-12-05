@@ -46,6 +46,32 @@
     </div>
   </section>
 
+  <section id="view-tools" class="view hidden">
+    <h1>الأدوات</h1>
+    <p class="s">كل اللي بيعمله مُذاكِر لحد دلوقتي، واللي جاي كمان</p>
+    <div id="toolsList" class="tools"></div>
+  </section>
+
+  <section id="view-account" class="view hidden">
+    <div class="acc-head">
+      <div class="acc-av">م</div>
+      <div><b id="accName">مصطفى</b><span class="muted" id="accSub">طالب</span></div>
+    </div>
+    <div class="acc-stats">
+      <div class="stat"><b id="statLessons">0</b><span>درس محفوظ</span></div>
+      <div class="stat"><b id="statTools">8</b><span>أدوات جاهزة</span></div>
+    </div>
+    <h2>دروسي</h2>
+    <div id="accLessons" class="acc-list"></div>
+    <h2>عن التطبيق</h2>
+    <div class="acc-about">
+      <p>مُذاكِر بيساعدك تلخّص وتذاكر أي درس عربي، من غير ما تدفع حاجة.</p>
+      <p class="muted">دروسك بتتخزن على تليفونك. الملفات بتترفع للسيرفر عشان تتحلل بس.</p>
+      <p class="muted">الإصدار <span id="accVer">1.0</span></p>
+    </div>
+    <button id="clearHistory" class="btn ghost danger">امسح سجل الدروس</button>
+  </section>
+
   <section id="view-result" class="view hidden">
     <div class="back"><button id="newLesson" class="bk" aria-label="رجوع"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><span>دروسي</span></div>
     <div class="lesson-head"><h2 id="lessonTitle"></h2><p class="muted" id="lessonMeta"></p></div>
