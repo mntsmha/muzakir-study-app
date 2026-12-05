@@ -20,6 +20,8 @@ BASE = Path(__file__).parent
 app = FastAPI(title="Muzakir")
 import video  # explainer-video module (phase 2b)
 app.include_router(video.router, prefix="/api/video")
+import slides  # slides module (phase 2a)
+app.include_router(slides.router, prefix="/api/slides")
 
 LESSONS: dict[str, dict] = {}
 MAX_LESSONS = 40
@@ -53,6 +55,10 @@ def _remember(lesson_id: str, text: str, data: dict) -> None:
         video.register_lesson(lesson_id, _video_shape(data))
     except Exception:  # noqa: BLE001
         pass
+    try:
+        slides.register_lesson(lesson_id, data)
+    except Exception:  # noqa: BLE001
+        pass
     while len(LESSONS) > MAX_LESSONS:
         LESSONS.pop(next(iter(LESSONS)))
 
@@ -73,7 +79,7 @@ async def lesson(file: UploadFile = File(...)):
     if len(data) > extract.MAX_BYTES:
         raise HTTPException(413, "الملف كبير أوي، خليه أقل من ٢٠ ميجا")
     try:
-        text = extract.from_file(data, file.filename or "", file.content_type or "")
+        text, meta = extract.from_file_meta(data, file.filename or "", file.content_type or "")
     except ValueError:
         raise HTTPException(413, "الملف كبير أوي، خليه أقل من ٢٠ ميجا")
     except RuntimeError as e:
@@ -85,7 +91,8 @@ async def lesson(file: UploadFile = File(...)):
         if code == "unsupported":
             raise HTTPException(415, "الملف ده مش مدعوم، ارفع صورة أو PDF")
         raise HTTPException(422, "مقدرتش أقرا نص من الملف ده، جرّب صورة أوضح")
-    return {"text": text, "chars": len(text)}
+    return {"text": text, "chars": len(text), "source": meta.get("source", ""),
+            "ocr": meta if meta.get("source", "").endswith("ocr") else None}
 
 
 @app.post("/api/analyze")
