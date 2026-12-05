@@ -9,6 +9,8 @@ from pathlib import Path
 FPS = int(os.environ.get("MUZAKIR_FPS", "25"))
 W, H = 1280, 720
 TRANSITION = float(os.environ.get("MUZAKIR_TRANSITION", "0.45"))
+PRESET = os.environ.get("MUZAKIR_PRESET", "ultrafast")
+CRF = os.environ.get("MUZAKIR_CRF", "26")
 MOTION = os.environ.get("MUZAKIR_MOTION", "zoompan")   # zoompan | scale | none
 TRANSITIONS = ("fade", "smoothup", "fade", "smoothleft", "fade", "circleopen")
 
@@ -68,8 +70,8 @@ def render_clip(layers: dict, duration: float, out: Path, index: int = 0) -> Non
           "-framerate", str(FPS), "-i", layers["text"],
           "-framerate", str(FPS), "-i", layers["overlay"],
           "-filter_complex", fc, "-map", "[v]", "-an", "-r", str(FPS),
-          "-c:v", "libx264", "-preset", os.environ.get("MUZAKIR_PRESET", "veryfast"),
-          "-crf", os.environ.get("MUZAKIR_CRF", "23"),
+          "-c:v", "libx264", "-preset", PRESET,
+          "-crf", CRF,
           "-pix_fmt", "yuv420p", "-g", str(FPS * 2), str(out)], "clip")
 
 
@@ -99,7 +101,7 @@ def assemble_video(clips: list[Path], durations: list[float], out: Path) -> floa
                      f":offset={offset:.3f}{label}")
         prev = label
     args += ["-filter_complex", ";".join(parts), "-map", "[v]", "-r", str(FPS),
-             "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+             "-c:v", "libx264", "-preset", PRESET, "-crf", CRF,
              "-pix_fmt", "yuv420p", "-g", str(FPS * 2), str(out)]
     _run(args, "xfade")
     return timeline(durations)[1]
