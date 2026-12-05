@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
@@ -20,6 +21,12 @@ POLL_URL = "https://text.pollinations.ai/openai"
 POLL_MODEL = os.getenv("POLL_MODEL", "openai")
 
 MAX_SOURCE_CHARS = int(os.getenv("MAX_SOURCE_CHARS", "16000"))
+
+# 2.5-flash thinks before answering by default, which is most of the wait.
+# These tasks are extraction, not reasoning, so the budget is 0.
+THINKING_BUDGET = int(os.getenv("GEMINI_THINKING_BUDGET", "0"))
+ASK_CHARS = int(os.getenv("MUZAKIR_ASK_CHARS", "5000"))
+_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="llm")
 
 
 def provider_name() -> str:
@@ -52,7 +59,8 @@ def _post_json(url, payload, headers=None, timeout=150, tries=3):
     raise last if last else RuntimeError("request failed")
 
 
-def _gemini_text(prompt: str, image: bytes | None = None, mime: str = "image/jpeg") -> str:
+def _gemini_text(prompt: str, image: bytes | None = None, mime: str = "image/jpeg",
+                 max_tokens: int = 8192) -> str:
     parts = [{"text": prompt}]
     if image:
         parts.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(image).decode()}})
@@ -60,13 +68,17 @@ def _gemini_text(prompt: str, image: bytes | None = None, mime: str = "image/jpe
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"{GEMINI_MODEL}:generateContent?key={GEMINI_KEY}"
     )
-    out = _post_json(
-        url,
-        {
-            "contents": [{"role": "user", "parts": parts}],
-            "generationConfig": {"temperature": 0.35, "maxOutputTokens": 8192},
-        },
-    )
+    cfg = {"temperature": 0.35, "maxOutputTokens": max_tokens}
+    if THINKING_BUDGET >= 0:
+        cfg["thinkingConfig"] = {"thinkingBudget": THINKING_BUDGET}
+    body = {"contents": [{"role": "user", "parts": parts}], "generationConfig": cfg}
+    try:
+        out = _post_json(url, body)
+    except Exception as e:
+        if "thinking" not in str(e).lower():
+            raise
+        cfg.pop("thinkingConfig", None)
+        out = _post_json(url, body)
     cands = out.get("candidates") or []
     if not cands:
         raise RuntimeError("gemini: empty response")
@@ -78,20 +90,27 @@ _poll_lock = threading.Lock()
 _poll_last = [0.0]
 
 
-def _poll_text(prompt: str) -> str:
-    """Keyless fallback. The free tier allows ~1 reply / 45s per IP, so calls are serialized and paced."""
-    with _poll_lock:
+_poll_lock = threading.Lock()
+_poll_last = [0.0]
+# Free tier throttles per IP. Wait only when the provider says no, instead of
+# parking every call for a fixed 46s up front.
+POLL_MIN_INTERVAL = float(os.getenv("POLL_MIN_INTERVAL", "0"))
+_POLL_SEM = threading.Semaphore(max(1, int(os.getenv("POLL_CONCURRENCY", "2"))))
+
+
+def _poll_text(prompt: str, max_tokens: int = 6000) -> str:
+    with _POLL_SEM:
         last = None
-        for _ in range(4):
-            wait = 46 - (time.time() - _poll_last[0])
-            if wait > 0:
-                time.sleep(wait)
+        for attempt in range(4):
+            gap = time.time() - _poll_last[0]
+            if POLL_MIN_INTERVAL > 0 and gap < POLL_MIN_INTERVAL:
+                time.sleep(POLL_MIN_INTERVAL - gap)
             payload = json.dumps(
                 {
                     "model": POLL_MODEL,
                     "messages": [{"role": "user", "content": prompt}],
                     "temperature": 0.35,
-                    "max_tokens": 6000,
+                    "max_tokens": max_tokens,
                 }
             ).encode()
             req = urllib.request.Request(POLL_URL, data=payload, headers={"Content-Type": "application/json"}, method="POST")
@@ -103,22 +122,27 @@ def _poll_text(prompt: str) -> str:
             except urllib.error.HTTPError as e:
                 _poll_last[0] = time.time()
                 last = RuntimeError(f"HTTP {e.code}")
-                if e.code != 402:
-                    time.sleep(3)
-            except Exception as e:  # noqa: BLE001
+                if e.code in (402, 429):
+                    time.sleep(min(20, 4 * (2 ** attempt)))
+                elif e.code >= 500:
+                    time.sleep(2 + attempt * 2)
+                else:
+                    raise last
+            except Exception as e:
                 last = e
-                time.sleep(3)
+                time.sleep(2)
         raise last or RuntimeError("pollinations failed")
 
 
-def _generate(prompt: str, image: bytes | None = None, mime: str = "image/jpeg") -> str:
+def _generate(prompt: str, image: bytes | None = None, mime: str = "image/jpeg",
+              max_tokens: int = 8192) -> str:
     if GEMINI_KEY:
         try:
-            return _gemini_text(prompt, image=image, mime=mime)
-        except Exception:  # noqa: BLE001
+            return _gemini_text(prompt, image=image, mime=mime, max_tokens=max_tokens)
+        except Exception:
             if image is not None:
                 raise
-    return _poll_text(prompt)
+    return _poll_text(prompt, max_tokens=max_tokens)
 
 
 def ocr_image(image: bytes, mime: str = "image/jpeg") -> str:
@@ -127,9 +151,12 @@ def ocr_image(image: bytes, mime: str = "image/jpeg") -> str:
         raise RuntimeError("no vision provider configured")
     prompt = (
         "انقل كل النص المكتوب في الصورة كما هو بالعربية، سطر بسطر، من غير أي تعليق أو شرح. "
-        "لو فيه عناوين أو نقاط أو معادلات انقلها بنفس الترتيب. لو فيه جزء مش واضح اكتب [غير واضح]."
+        "الصورة غالباً مصورة بالموبايل، فممكن تكون مايلة أو الإضاءة فيها وحشة أو فيها ظل: "
+        "اقرا الكلام صحّ مهما كان الميل، ومتخمّنش كلمة مش واضحة — اكتب مكانها [غير واضح]. "
+        "لو فيه عناوين أو نقاط أو جداول أو معادلات انقلها بنفس الترتيب. "
+        "المصطلحات العلمية الإنجليزية سيبها إنجليزي زي ما هي."
     )
-    return _gemini_text(prompt, image=image, mime=mime).strip()
+    return _gemini_text(prompt, image=image, mime=mime, max_tokens=4096).strip()
 
 
 RULES = """أنت مساعد مذاكرة مصري بسيط وواضح، بتساعد طالب في كلية الصيدلة.
@@ -159,6 +186,23 @@ PROMPT_B = RULES + """
   "mindmap": {"title": "عنوان الدرس", "children": [{"title": "فرع", "children": [{"title": "تفصيلة"}]}]}
 }
 ٦ أسئلة اختيار من متعدد (٤ اختيارات، correct_index رقم من ٠ لـ ٣ وياريت تنوّع مكانه)، وخريطة ذهنية فيها ٤ إلى ٦ فروع، كل فرع ٢ إلى ٤ تفاصيل قصيرة.
+
+نص الدرس:
+"""
+
+
+PROMPT_AB = RULES + """
+حوّل نص الدرس تحت لـ JSON واحد بالمفاتيح دي بالظبط، ومفيش أي كلام برّه الـ JSON:
+{
+  "title": "عنوان قصير (٤-٨ كلمات)",
+  "summary": ["٦ إلى ٨ نقاط قصيرة، كل نقطة سطر واحد"],
+  "explanation": [{"heading": "عنوان جزء", "body": "شرح مبسط ٣-٥ أسطر"}],
+  "key_terms": [{"term": "المصطلح", "meaning": "معناه في سطر"}],
+  "quiz": [{"question": "سؤال", "options": ["أ", "ب", "ج", "د"], "correct_index": 0, "explanation": "ليه دي الإجابة الصح في سطر"}],
+  "mindmap": {"title": "عنوان الدرس", "children": [{"title": "فرع", "children": [{"title": "تفصيلة"}]}]}
+}
+الشرح ٤ إلى ٥ أجزاء، المصطلحات ٥ إلى ٨، الأسئلة ٦ (٤ اختيارات، correct_index من ٠ لـ ٣)،
+وخريطة ذهنية فيها ٤ إلى ٦ فروع كل فرع ٢ إلى ٤ تفاصيل قصيرة.
 
 نص الدرس:
 """
@@ -251,34 +295,118 @@ def _norm(data: dict) -> dict:
     return out
 
 
+_CACHE: dict = {}
+_CACHE_MAX = 60
+
+
+def _cache_get(key):
+    item = _CACHE.get(key)
+    if not item:
+        return None
+    if time.time() - item[0] > 3 * 3600:
+        _CACHE.pop(key, None)
+        return None
+    return item[1]
+
+
+def _cache_put(key, value):
+    if len(_CACHE) >= _CACHE_MAX:
+        _CACHE.pop(next(iter(_CACHE)), None)
+    _CACHE[key] = (time.time(), value)
+
+
+def _split_analyze(text: str) -> dict:
+    fa = _POOL.submit(_gen_json, PROMPT_A + text)
+    fb = _POOL.submit(_gen_json, PROMPT_B + text)
+    a = fa.result()
+    try:
+        b = fb.result()
+    except Exception:
+        b = {}
+    return {**a, "quiz": b.get("quiz", []), "mindmap": b.get("mindmap", {})}
+
+
 def analyze(lesson_text: str, progress=None) -> dict:
     text = lesson_text.strip()
     truncated = False
     if len(text) > MAX_SOURCE_CHARS:
         text = text[:MAX_SOURCE_CHARS]
         truncated = True
-    a = _parse(_generate(PROMPT_A + text))
+    key = ("a", hash(text))
+    cached = _cache_get(key)
+    if cached is not None:
+        return dict(cached)
+    # One request instead of two: on a throttled free tier that is the whole
+    # difference between ~45s and ~90s.
+    try:
+        data = _norm(_gen_json(PROMPT_AB + text, 6000))
+        if not data.get("summary") and not data.get("explanation"):
+            raise RuntimeError("empty")
+    except Exception:
+        data = _norm(_split_analyze(text))
     if progress:
         progress(1)
-    b = {}
-    try:
-        b = _parse(_generate(PROMPT_B + text))
-    except Exception:  # noqa: BLE001
-        b = {}
-    merged = {**a, "quiz": b.get("quiz", []), "mindmap": b.get("mindmap", {})}
-    data = _norm(merged)
     data["truncated"] = truncated
-    return data
+    _cache_put(key, data)
+    return dict(data)
+
+
+def _gen_json(prompt: str, max_tokens: int = 4200) -> dict:
+    return _parse(_generate(prompt, max_tokens=max_tokens))
+
+
+_WORD = re.compile(r"[^\w\u0600-\u06FF]+")
+_STOP = {"في", "من", "على", "عن", "الى", "إلى", "اللي", "التي", "الذي", "هو", "هي", "ما", "ماذا",
+         "ايه", "إيه", "كيف", "ازاي", "إزاي", "ليه", "لماذا", "هل", "و", "او", "أو", "then", "the",
+         "and", "of", "is", "what", "how", "why", "a", "an", "to", "in"}
+
+
+def _words(s: str) -> list:
+    s = re.sub(r"[\u064B-\u0652\u0670]", "", str(s or "").lower())
+    s = re.sub(r"[\u060C\u061B\u061F\u066B\u066C\u06D4]", " ", s)
+    return [w for w in _WORD.split(s) if len(w) > 2 and w not in _STOP]
+
+
+def _excerpt(text: str, question: str, budget: int = ASK_CHARS) -> str:
+    if len(text) <= budget:
+        return text
+    paras = [p.strip() for p in re.split(r"\n{2,}", text) if p.strip()]
+    if not paras:
+        return text[:budget]
+    qw = set(_words(question))
+    scored = []
+    for i, p in enumerate(paras):
+        pw = _words(p)
+        hits = sum(1 for w in pw if w in qw)
+        scored.append((hits / (len(pw) ** 0.5 + 1), i, p))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    keep, total = [], 0
+    for _, i, p in scored:
+        if total + len(p) + 2 > budget:
+            continue
+        keep.append((i, p))
+        total += len(p) + 2
+        if total >= budget * 0.92:
+            break
+    keep.sort(key=lambda x: x[0])
+    return "\n\n".join(p for _, p in keep) or text[:budget]
 
 
 def ask(lesson_text: str, question: str) -> str:
+    key = ("q", hash(lesson_text), question.strip()[:200])
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached
+    excerpt = _excerpt(lesson_text, question)
     prompt = (
         "أنت مساعد مذاكرة. جاوب سؤال الطالب من نص الدرس اللي تحت بس، "
         "بلغة عربية بسيطة ومباشرة، في ٣-٦ أسطر. لو الإجابة مش في النص قول كده بوضوح "
         "وبعدين ادّي إجابة عامة قصيرة.\n\n"
-        f"نص الدرس:\n{lesson_text[:MAX_SOURCE_CHARS]}\n\nالسؤال: {question}\n\nالإجابة:"
+        f"نص الدرس:\n{excerpt}\n\nالسؤال: {question}\n\nالإجابة:"
     )
-    return _generate(prompt).strip()
+    answer = _generate(prompt, max_tokens=900).strip()
+    _cache_put(key, answer)
+    return answer
 
 
 def audio_script(lesson: dict) -> str:
