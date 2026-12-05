@@ -173,6 +173,7 @@ function render(d) {
   renderMap(d.mindmap || { title: d.title, children: [] });
   renderAudio(d);
   renderVideo(d);
+  renderSlides(d);
   renderAsk();
 }
 
@@ -257,6 +258,22 @@ function renderVideo(d) {
   }
   videoJsLoaded.then(() => { window.MuzakirVideo.mount(slot, { lessonId: d.id, apiBase: '/api/video', autoStart: false }); })
     .catch(() => { slot.innerHTML = '<p class="muted">الفيديو مش متاح دلوقتي.</p>'; });
+}
+
+/* slides (module 2a) */
+let slidesJsLoaded = null;
+function renderSlides(d) {
+  const slot = $('#slides-slot');
+  slot.innerHTML = '';
+  if (!slidesJsLoaded) {
+    slidesJsLoaded = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '/api/slides/assets/slides.js'; s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    });
+  }
+  slidesJsLoaded.then(() => { window.MuzakirSlides.mount(slot, { lessonId: d.id, apiBase: '/api/slides' }); })
+    .catch(() => { slot.innerHTML = '<p class="muted">السلايدات مش متاحة دلوقتي.</p>'; });
 }
 
 /* audio */
