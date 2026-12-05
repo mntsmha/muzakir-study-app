@@ -338,18 +338,26 @@ function renderAsk() {
     const chat = $('#chat');
     chat.insertAdjacentHTML('beforeend', `<div class="msg me">${esc(q)}</div>`);
     const thinking = document.createElement('div');
-    thinking.className = 'msg ai';
-    thinking.textContent = '…';
+    thinking.className = 'msg ai thinking';
+    thinking.textContent = 'بفكر في سؤالك…';
     chat.appendChild(thinking);
     chat.scrollTop = chat.scrollHeight;
+    const sendBtn = $('#askSend');
+    if (sendBtn) sendBtn.disabled = true;
+    const slow = setTimeout(() => { if (thinking.classList.contains('thinking')) thinking.textContent = 'بفكر في سؤالك… السؤال ده واخد وقت، استنى شوية'; }, 25000);
     try {
       const j = await api('/api/ask', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: LESSON.id, question: q }),
       });
+      thinking.classList.remove('thinking');
       thinking.textContent = j.answer || 'مفيش إجابة.';
     } catch (e) {
-      thinking.textContent = e.message || 'حصلت مشكلة.';
+      thinking.classList.remove('thinking');
+      thinking.textContent = e.message || 'حصلت مشكلة، جرّب تبعت السؤال تاني.';
+    } finally {
+      clearTimeout(slow);
+      if (sendBtn) sendBtn.disabled = false;
     }
     thinking.scrollIntoView({ block: 'nearest' });
   };
